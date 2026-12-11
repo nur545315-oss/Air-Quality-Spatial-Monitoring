@@ -1,0 +1,5 @@
+.venv/
+.venv-1/
+__pycache__/
+.ipynb_checkpoints/
+data/raw/geoBoundaries-IDN-ADM2.geojson

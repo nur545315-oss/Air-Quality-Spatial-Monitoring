@@ -1,9 +1,8 @@
 import json
-from numpy import e
 import pandas as pd
 import geopandas as gpd
 import plotly.express as px
-from dash import Dash, dcc, html, Input, Output
+from dash import Dash, dcc, html, Input, Output, State, no_update
 
 # 1. LOAD DATA HASIL PREPROCESSING
 df = pd.read_csv("data/processed/ispu_jakarta_clean.csv")
@@ -18,13 +17,12 @@ daftar_wilayah = sorted(df["shapeName"].dropna().unique().tolist())
 daftar_tahun = sorted(df["tahun"].unique().tolist())
 center_jkt = dict(lat=-6.23, lon=106.84)
 
-# Palet warna neon-pastel untuk 5 wilayah
 PALET_NEON = {
-    "Kota Jakarta Pusat": "#38bdf8",    # Electric Sky
-    "Kota Jakarta Utara": "#34d399",    # Mint Emerald
-    "Kota Jakarta Barat": "#fb7185",    # Coral Rose
-    "Kota Jakarta Selatan": "#a78bfa",  # Soft Lavender
-    "Kota Jakarta Timur": "#fbbf24",    # Warm Amber
+    "Kota Jakarta Pusat": "#38bdf8",
+    "Kota Jakarta Utara": "#34d399",
+    "Kota Jakarta Barat": "#fb7185",
+    "Kota Jakarta Selatan": "#a78bfa",
+    "Kota Jakarta Timur": "#fbbf24",
 }
 
 def get_status_ispu(nilai):
@@ -37,6 +35,14 @@ def get_status_ispu(nilai):
     else:
         return "TIDAK SEHAT • WASPADA", "#fb7185", "rgba(251, 113, 133, 0.18)"
 
+def filter_data(wilayah_terpilih, tahun_terpilih):
+    dff = df.copy()
+    if wilayah_terpilih:
+        dff = dff[dff["shapeName"].isin(wilayah_terpilih)]
+    if tahun_terpilih:
+        dff = dff[dff["tahun"].isin(tahun_terpilih)]
+    return dff
+
 # 2. INISIALISASI DASH
 app = Dash(__name__)
 app.title = "Air Quality Spatial Monitoring • Jakarta"
@@ -45,14 +51,18 @@ FONT_FAMILY = "'Plus Jakarta Sans', sans-serif"
 app.layout = html.Div(
     style={"padding": "28px 36px"},
     children=[
+        # Komponen Download (Tidak terlihat di layar)
+        dcc.Download(id="download-csv"),
+        dcc.Download(id="download-geojson"),
+        dcc.Download(id="download-ringkasan"),
+
         html.Div(
             style={"maxWidth": "1420px", "margin": "0 auto"},
             children=[
-                # TOP NAVIGATION / HERO BANNER
+                # TOP HERO BANNER
                 html.Div(
                     style={
                         "background": "linear-gradient(135deg, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.85) 60%, rgba(6, 78, 59, 0.45) 100%)",
-                        "backdropFilter": "blur(16px)",
                         "border": "1px solid rgba(56, 189, 248, 0.25)",
                         "borderRadius": "24px",
                         "padding": "28px 34px",
@@ -85,11 +95,7 @@ app.layout = html.Div(
                             ]
                         ),
                         html.Div(
-                            style={
-                                "display": "flex",
-                                "gap": "12px",
-                                "flexWrap": "wrap",
-                            },
+                            style={"display": "flex", "gap": "12px", "flexWrap": "wrap"},
                             children=[
                                 html.Div(
                                     style={"backgroundColor": "rgba(15, 23, 42, 0.65)", "padding": "10px 16px", "borderRadius": "12px", "border": "1px solid rgba(148,163,184,0.18)", "fontSize": "12px"},
@@ -104,10 +110,10 @@ app.layout = html.Div(
                     ],
                 ),
 
-                # BARIS FILTER FULL-WIDTH (PILL CHIPS)
+                # BARIS FILTER & EKSPOR DATA
                 html.Div(
                     className="glass-card",
-                    style={"marginBottom": "20px", "display": "flex", "flexWrap": "wrap", "gap": "24px", "justifyContent": "space-between"},
+                    style={"marginBottom": "20px", "display": "flex", "flexWrap": "wrap", "gap": "24px", "justifyContent": "space-between", "alignItems": "flex-end"},
                     children=[
                         html.Div(
                             style={"flex": "2", "minWidth": "300px"},
@@ -122,7 +128,7 @@ app.layout = html.Div(
                             ],
                         ),
                         html.Div(
-                            style={"flex": "1", "minWidth": "240px"},
+                            style={"flex": "1", "minWidth": "220px"},
                             children=[
                                 html.Label("FILTER TAHUN OBSERVASI", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8", "display": "block", "marginBottom": "10px"}),
                                 dcc.Checklist(
@@ -130,6 +136,21 @@ app.layout = html.Div(
                                     options=[{"label": str(t), "value": t} for t in daftar_tahun],
                                     value=daftar_tahun,
                                     className="pill-checklist",
+                                ),
+                            ],
+                        ),
+                        # PANEL TOMBOL UNDUH
+                        html.Div(
+                            style={"minWidth": "280px"},
+                            children=[
+                                html.Label("EKSPOR DATA TERFILTER", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8", "display": "block", "marginBottom": "10px"}),
+                                html.Div(
+                                    style={"display": "flex", "gap": "8px", "flexWrap": "wrap"},
+                                    children=[
+                                        html.Button("⬇ CSV", id="btn-csv", n_clicks=0, className="export-btn"),
+                                        html.Button("⬇ GeoJSON", id="btn-geojson", n_clicks=0, className="export-btn"),
+                                        html.Button("⬇ Ringkasan", id="btn-ringkasan", n_clicks=0, className="export-btn"),
+                                    ],
                                 ),
                             ],
                         ),
@@ -145,7 +166,6 @@ app.layout = html.Div(
                         "marginBottom": "22px",
                     },
                     children=[
-                        # KPI 1: PM2.5
                         html.Div(
                             className="glass-card",
                             style={"display": "flex", "flexDirection": "column", "justifyContent": "space-between"},
@@ -161,7 +181,6 @@ app.layout = html.Div(
                                 html.Div("Partikulat Halus ≤ 2.5 µm (Skala ISPU)", style={"fontSize": "12px", "color": "#64748b"}),
                             ],
                         ),
-                        # KPI 2: PM10
                         html.Div(
                             className="glass-card",
                             style={"display": "flex", "flexDirection": "column", "justifyContent": "space-between"},
@@ -177,7 +196,6 @@ app.layout = html.Div(
                                 html.Div("Partikulat Kasar ≤ 10 µm (Skala ISPU)", style={"fontSize": "12px", "color": "#64748b"}),
                             ],
                         ),
-                        # KPI 3: Sensor Aktif
                         html.Div(
                             className="glass-card",
                             style={"display": "flex", "flexDirection": "column", "justifyContent": "space-between"},
@@ -196,7 +214,7 @@ app.layout = html.Div(
                     ],
                 ),
 
-                # BARIS PETA DARK MATTER (SCATTER MAP & CHOROPLETH)
+                # BARIS PETA DARK MATTER
                 html.Div(
                     style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(540px, 1fr))", "gap": "20px", "marginBottom": "20px"},
                     children=[
@@ -265,7 +283,7 @@ app.layout = html.Div(
     ],
 )
 
-# 3. CALLBACK DINAMIS
+# 3. CALLBACK UPDATE GRAFIK & KPI
 @app.callback(
     [
         Output("kpi-pm25", "children"),
@@ -285,11 +303,7 @@ app.layout = html.Div(
     [Input("filter-wilayah", "value"), Input("filter-tahun", "value")],
 )
 def update_dashboard(wilayah_terpilih, tahun_terpilih):
-    dff = df.copy()
-    if wilayah_terpilih:
-        dff = dff[dff["shapeName"].isin(wilayah_terpilih)]
-    if tahun_terpilih:
-        dff = dff[dff["tahun"].isin(tahun_terpilih)]
+    dff = filter_data(wilayah_terpilih, tahun_terpilih)
 
     val_pm25 = dff["pm25"].mean()
     val_pm10 = dff["pm10"].mean()
@@ -305,7 +319,6 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     style_badge25 = {"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700", "color": color25, "backgroundColor": bg25}
     style_badge10 = {"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700", "color": color10, "backgroundColor": bg10}
 
-    # 1. Scatter Map (Dark Matter)
     ringkas_sensor = (
         dff.groupby(["kode_stasiun", "lokasi", "shapeName", "latitude", "longitude"], as_index=False)
         .agg(rerata_pm25=("pm25", "mean"), rerata_pm10=("pm10", "mean"), rerata_co=("co", "mean"))
@@ -317,7 +330,6 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
         map_style="carto-darkmatter", title="1. Sebaran Spasial & Rerata PM2.5 per SPKU"
     )
 
-    # 2. Choropleth Map (Dark Matter)
     agg_wil = dff.groupby(["shapeID", "shapeName"], as_index=False).agg(
         rerata_pm25=("pm25", "mean"), rerata_pm10=("pm10", "mean")
     )
@@ -329,7 +341,6 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
         map_style="carto-darkmatter", title="2. Choropleth Rerata PM2.5 per Wilayah"
     )
 
-    # 3. Line Chart
     tren = dff.groupby(["bulan", "shapeName"], as_index=False)["pm25"].mean()
     fig3 = px.line(
         tren, x="bulan", y="pm25", color="shapeName", markers=True,
@@ -338,7 +349,6 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
         title="3. Tren Bulanan Konsentrasi PM2.5 Antarwilayah (2021–2025)"
     )
 
-    # 4. Box Plot
     fig4 = px.box(
         dff, x="shapeName", y="pm25", color="shapeName",
         color_discrete_map=PALET_NEON, template="plotly_dark",
@@ -347,7 +357,6 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     )
     fig4.update_layout(showlegend=False)
 
-    # 5. Scatter Plot
     sampel = dff.dropna(subset=["pm25", "pm10"]).sample(n=min(1000, len(dff)), random_state=42) if not dff.empty else dff
     fig5 = px.scatter(
         sampel, x="pm10", y="pm25", color="shapeName", size="suhu_sintetis_c", opacity=0.75,
@@ -373,6 +382,93 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
         f"{n_sensor} Stasiun", f"{n_obs:,} Observasi",
         fig1, fig2, fig3, fig4, fig5
     )
+
+# 4. CALLBACK UNDUH CSV
+@app.callback(
+    Output("download-csv", "data"),
+    Input("btn-csv", "n_clicks"),
+    [State("filter-wilayah", "value"), State("filter-tahun", "value")],
+    prevent_initial_call=True,
+)
+def export_csv(n_clicks, wilayah_terpilih, tahun_terpilih):
+    dff = filter_data(wilayah_terpilih, tahun_terpilih)
+    return dcc.send_data_frame(dff.to_csv, "ispu_jakarta_terfilter.csv", index=False)
+
+# 5. CALLBACK UNDUH GEOJSON
+@app.callback(
+    Output("download-geojson", "data"),
+    Input("btn-geojson", "n_clicks"),
+    [State("filter-wilayah", "value"), State("filter-tahun", "value")],
+    prevent_initial_call=True,
+)
+def export_geojson(n_clicks, wilayah_terpilih, tahun_terpilih):
+    dff = filter_data(wilayah_terpilih, tahun_terpilih)
+    agg_wil = dff.groupby(["shapeID", "shapeName"], as_index=False).agg(
+        rerata_pm25=("pm25", "mean"),
+        rerata_pm10=("pm10", "mean"),
+        rerata_co=("co", "mean"),
+        jumlah_observasi=("pm25", "count"),
+    )
+    gdf_export = peta_wilayah[["shapeID", "shapeName", "geometry"]].merge(
+        agg_wil, on=["shapeID", "shapeName"], how="inner"
+    )
+    return dict(content=gdf_export.to_json(), filename="hasil_analisis_spasial_dki.geojson")
+
+# 6. CALLBACK UNDUH RINGKASAN ANALISIS (TXT)
+@app.callback(
+    Output("download-ringkasan", "data"),
+    Input("btn-ringkasan", "n_clicks"),
+    [State("filter-wilayah", "value"), State("filter-tahun", "value")],
+    prevent_initial_call=True,
+)
+def export_ringkasan(n_clicks, wilayah_terpilih, tahun_terpilih):
+    dff = filter_data(wilayah_terpilih, tahun_terpilih)
+    wil_str = ", ".join(wilayah_terpilih) if wilayah_terpilih else "Tidak ada"
+    thn_str = ", ".join(str(t) for t in sorted(tahun_terpilih)) if tahun_terpilih else "Tidak ada"
+
+    ringkas_wil = (
+        dff.groupby("shapeName", as_index=False)
+        .agg(
+            rerata_pm25=("pm25", "mean"),
+            maks_pm25=("pm25", "max"),
+            rerata_pm10=("pm10", "mean"),
+            observasi=("pm25", "count"),
+        )
+        .sort_values("rerata_pm25", ascending=False)
+    )
+
+    lines = [
+        "=====================================================================",
+        "RINGKASAN ANALISIS SPASIAL KUALITAS UDARA DKI JAKARTA (ISPU)",
+        "=====================================================================",
+        f"Wilayah Terpilih : {wil_str}",
+        f"Tahun Observasi  : {thn_str}",
+        f"Total Observasi  : {len(dff):,} baris data",
+        f"Sensor Aktif     : {dff['kode_stasiun'].nunique()} Stasiun SPKU",
+        f"Rerata PM2.5     : {dff['pm25'].mean():.2f} (ISPU)",
+        f"Rerata PM10      : {dff['pm10'].mean():.2f} (ISPU)",
+        "",
+        "---------------------------------------------------------------------",
+        "RINCIAN PER WILAYAH ADMINISTRASI (DIURUTKAN DARI PM2.5 TERTINGGI)",
+        "---------------------------------------------------------------------",
+    ]
+    for _, r in ringkas_wil.iterrows():
+        lines.append(
+            f"- {r['shapeName']:<22} | PM2.5: {r['rerata_pm25']:6.2f} (Maks: {r['maks_pm25']:5.1f}) "
+            f"| PM10: {r['rerata_pm10']:6.2f} | N: {int(r['observasi']):,}"
+        )
+
+    lines.extend([
+        "",
+        "---------------------------------------------------------------------",
+        "CATATAN METODOLOGIS & BIAS DATA",
+        "---------------------------------------------------------------------",
+        "1. CRS Spasial: WGS 84 (EPSG:4326).",
+        "2. Setiap kota administrasi diwakili 1 titik sensor SPKU; Kepulauan Seribu tidak memiliki sensor.",
+        "3. Variabel suhu dan kelembapan merupakan data sintetis berlabel untuk analisis multivariat.",
+    ])
+
+    return dict(content="\n".join(lines), filename="ringkasan_kualitas_udara_dki.txt")
 
 if __name__ == "__main__":
     app.run(debug=False, port=8051)

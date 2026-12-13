@@ -1,29 +1,101 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
+* {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
     padding: 0;
-    background: radial-gradient(circle at 15% 10%, #162238 0%, #0b1120 55%, #070b14 100%);
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    color: #f1f5f9;
     min-height: 100vh;
 }
 
+/* ==================== VARIABEL TEMA ==================== */
+.theme-dark {
+    --bg-page: radial-gradient(circle at 15% 10%, #162238 0%, #0b1120 55%, #070b14 100%);
+    --bg-hero: linear-gradient(135deg, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.85) 60%, rgba(6, 78, 59, 0.45) 100%);
+    --border-hero: rgba(56, 189, 248, 0.25);
+    --bg-card: rgba(15, 23, 42, 0.88);
+    --border-card: rgba(148, 163, 184, 0.16);
+    --shadow-card: 0 12px 32px rgba(2, 6, 23, 0.45);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-body: #cbd5e1;
+    --bg-pill: #1e293b;
+    --border-pill: rgba(56, 189, 248, 0.3);
+    --text-pill: #e2e8f0;
+    --accent-main: #38bdf8;
+    --bg-meta: rgba(15, 23, 42, 0.65);
+    --bg-insight-1: rgba(56, 189, 248, 0.06);
+    --border-insight-1: rgba(56, 189, 248, 0.18);
+    --title-insight-1: #38bdf8;
+    --bg-insight-2: rgba(251, 191, 36, 0.06);
+    --border-insight-2: rgba(251, 191, 36, 0.2);
+    --title-insight-2: #fbbf24;
+}
+
+.theme-light {
+    --bg-page: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+    --bg-hero: linear-gradient(135deg, #0f172a 0%, #1e3a8a 65%, #0f766e 100%);
+    --border-hero: rgba(30, 58, 138, 0.3);
+    --bg-card: #ffffff;
+    --border-card: #cbd5e1;
+    --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-body: #334155;
+    --bg-pill: #f8fafc;
+    --border-pill: #94a3b8;
+    --text-pill: #1e293b;
+    --accent-main: #0284c7;
+    --bg-meta: rgba(255, 255, 255, 0.14);
+    --bg-insight-1: #f0f9ff;
+    --border-insight-1: #bae6fd;
+    --title-insight-1: #0369a1;
+    --bg-insight-2: #fffbeb;
+    --border-insight-2: #fde68a;
+    --title-insight-2: #b45309;
+}
+
+/* ==================== KOMPONEN ==================== */
+.app-wrapper {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 28px 36px;
+    transition: background 0.3s ease, color 0.3s ease;
+}
+
+.hero-banner {
+    background: var(--bg-hero);
+    border: 1px solid var(--border-hero);
+    border-radius: 24px;
+    padding: 28px 34px;
+    margin-bottom: 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.25);
+}
+
 .glass-card {
-    background: rgba(15, 23, 42, 0.88);
+    background: var(--bg-card);
     border-radius: 20px;
     padding: 20px 22px;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
-    transition: transform 0.25s ease, border-color 0.25s ease;
+    border: 1px solid var(--border-card);
+    box-shadow: var(--shadow-card);
+    transition: transform 0.25s ease, border-color 0.25s ease, background 0.3s ease;
 }
 
 .glass-card:hover {
     transform: translateY(-2px);
-    border-color: rgba(56, 189, 248, 0.35);
+    border-color: var(--accent-main);
 }
 
-/* Pill Checklist Estetik */
+/* Pill Checklist */
 .pill-checklist {
     display: flex;
     flex-wrap: wrap;
@@ -34,28 +106,33 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background-color: #1e293b;
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    color: #e2e8f0;
+    background-color: var(--bg-pill);
+    border: 1px solid var(--border-pill);
+    color: var(--text-pill);
     padding: 6px 12px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.pill-checklist label:hover {
+    border-color: var(--accent-main);
 }
 
 .pill-checklist input[type="checkbox"] {
-    accent-color: #38bdf8;
+    accent-color: var(--accent-main);
     width: 14px;
     height: 14px;
     margin: 0;
 }
 
-/* Tombol Unduh Estetik */
+/* Tombol Unduh */
 .export-btn {
-    background-color: rgba(30, 41, 59, 0.9);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #e2e8f0;
+    background-color: var(--bg-pill);
+    border: 1px solid var(--border-pill);
+    color: var(--text-pill);
     padding: 8px 16px;
     border-radius: 10px;
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -69,8 +146,57 @@ body {
 }
 
 .export-btn:hover {
-    background-color: rgba(56, 189, 248, 0.18);
-    border-color: #38bdf8;
-    color: #ffffff;
+    border-color: var(--accent-main);
     transform: translateY(-1px);
+}
+
+/* Tombol Toggle Mode Terang / Gelap */
+.theme-toggle-btn {
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.theme-toggle-btn:hover {
+    background-color: rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+/* Kotak Insight */
+.insight-box-1 {
+    background-color: var(--bg-insight-1);
+    padding: 16px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--border-insight-1);
+}
+
+.insight-title-1 {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--title-insight-1);
+    margin-bottom: 8px;
+}
+
+.insight-box-2 {
+    background-color: var(--bg-insight-2);
+    padding: 16px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--border-insight-2);
+}
+
+.insight-title-2 {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--title-insight-2);
+    margin-bottom: 8px;
 }

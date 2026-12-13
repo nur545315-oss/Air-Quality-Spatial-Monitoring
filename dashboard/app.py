@@ -2,7 +2,7 @@ import json
 import pandas as pd
 import geopandas as gpd
 import plotly.express as px
-from dash import Dash, dcc, html, Input, Output, State, no_update
+from dash import Dash, dcc, html, Input, Output, State
 
 # 1. LOAD DATA HASIL PREPROCESSING
 df = pd.read_csv("data/processed/ispu_jakarta_clean.csv")
@@ -17,7 +17,7 @@ daftar_wilayah = sorted(df["shapeName"].dropna().unique().tolist())
 daftar_tahun = sorted(df["tahun"].unique().tolist())
 center_jkt = dict(lat=-6.23, lon=106.84)
 
-PALET_NEON = {
+PALET_DARK = {
     "Kota Jakarta Pusat": "#38bdf8",
     "Kota Jakarta Utara": "#34d399",
     "Kota Jakarta Barat": "#fb7185",
@@ -25,15 +25,23 @@ PALET_NEON = {
     "Kota Jakarta Timur": "#fbbf24",
 }
 
-def get_status_ispu(nilai):
+PALET_LIGHT = {
+    "Kota Jakarta Pusat": "#0284c7",
+    "Kota Jakarta Utara": "#059669",
+    "Kota Jakarta Barat": "#e11d48",
+    "Kota Jakarta Selatan": "#7c3aed",
+    "Kota Jakarta Timur": "#d97706",
+}
+
+def get_status_ispu(nilai, is_dark=True):
     if pd.isna(nilai):
         return "TIDAK ADA DATA", "#94a3b8", "rgba(148, 163, 184, 0.15)"
     if nilai <= 50:
-        return "BAIK • SEHAT", "#34d399", "rgba(52, 211, 153, 0.16)"
+        return ("BAIK • SEHAT", "#34d399", "rgba(52, 211, 153, 0.16)") if is_dark else ("BAIK • SEHAT", "#15803d", "#dcfce7")
     elif nilai <= 100:
-        return "SEDANG • MODERAT", "#fbbf24", "rgba(251, 191, 36, 0.16)"
+        return ("SEDANG • MODERAT", "#fbbf24", "rgba(251, 191, 36, 0.16)") if is_dark else ("SEDANG • MODERAT", "#b45309", "#fef3c7")
     else:
-        return "TIDAK SEHAT • WASPADA", "#fb7185", "rgba(251, 113, 133, 0.18)"
+        return ("TIDAK SEHAT • WASPADA", "#fb7185", "rgba(251, 113, 133, 0.18)") if is_dark else ("TIDAK SEHAT • WASPADA", "#b91c1c", "#fee2e2")
 
 def filter_data(wilayah_terpilih, tahun_terpilih):
     dff = df.copy()
@@ -49,9 +57,13 @@ app.title = "Air Quality Spatial Monitoring • Jakarta"
 FONT_FAMILY = "'Plus Jakarta Sans', sans-serif"
 
 app.layout = html.Div(
-    style={"padding": "28px 36px"},
+    id="root-container",
+    className="app-wrapper theme-dark",
     children=[
-        # Komponen Download (Tidak terlihat di layar)
+        # Penyimpan state tema ('dark' atau 'light')
+        dcc.Store(id="theme-store", data="dark"),
+
+        # Komponen Download
         dcc.Download(id="download-csv"),
         dcc.Download(id="download-geojson"),
         dcc.Download(id="download-ringkasan"),
@@ -61,19 +73,7 @@ app.layout = html.Div(
             children=[
                 # TOP HERO BANNER
                 html.Div(
-                    style={
-                        "background": "linear-gradient(135deg, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.85) 60%, rgba(6, 78, 59, 0.45) 100%)",
-                        "border": "1px solid rgba(56, 189, 248, 0.25)",
-                        "borderRadius": "24px",
-                        "padding": "28px 34px",
-                        "marginBottom": "22px",
-                        "display": "flex",
-                        "justifyContent": "space-between",
-                        "alignItems": "center",
-                        "flexWrap": "wrap",
-                        "gap": "18px",
-                        "boxShadow": "0 16px 40px rgba(2, 6, 23, 0.6)",
-                    },
+                    className="hero-banner",
                     children=[
                         html.Div(
                             children=[
@@ -90,20 +90,26 @@ app.layout = html.Div(
                                 ),
                                 html.P(
                                     "Pemetaan Interaktif Konsentrasi Partikulat (PM2.5 & PM10) pada Jaringan Sensor SPKU (2021–2025)",
-                                    style={"margin": 0, "color": "#94a3b8", "fontSize": "14px"},
+                                    style={"margin": 0, "color": "#cbd5e1", "fontSize": "14px"},
                                 ),
                             ]
                         ),
                         html.Div(
-                            style={"display": "flex", "gap": "12px", "flexWrap": "wrap"},
+                            style={"display": "flex", "gap": "12px", "flexWrap": "wrap", "alignItems": "center"},
                             children=[
                                 html.Div(
-                                    style={"backgroundColor": "rgba(15, 23, 42, 0.65)", "padding": "10px 16px", "borderRadius": "12px", "border": "1px solid rgba(148,163,184,0.18)", "fontSize": "12px"},
-                                    children=[html.Div("CRS SPASIAL", style={"color": "#64748b", "fontSize": "10px", "fontWeight": "700"}), html.Strong("EPSG:4326 (WGS 84)", style={"color": "#38bdf8"})],
+                                    style={"backgroundColor": "rgba(15, 23, 42, 0.55)", "padding": "10px 16px", "borderRadius": "12px", "border": "1px solid rgba(255,255,255,0.18)", "fontSize": "12px"},
+                                    children=[html.Div("CRS SPASIAL", style={"color": "#94a3b8", "fontSize": "10px", "fontWeight": "700"}), html.Strong("EPSG:4326 (WGS 84)", style={"color": "#38bdf8"})],
                                 ),
                                 html.Div(
-                                    style={"backgroundColor": "rgba(15, 23, 42, 0.65)", "padding": "10px 16px", "borderRadius": "12px", "border": "1px solid rgba(148,163,184,0.18)", "fontSize": "12px"},
-                                    children=[html.Div("SUMBER DATA", style={"color": "#64748b", "fontSize": "10px", "fontWeight": "700"}), html.Strong("ISPU DLH DKI & GeoBoundaries", style={"color": "#e2e8f0"})],
+                                    style={"backgroundColor": "rgba(15, 23, 42, 0.55)", "padding": "10px 16px", "borderRadius": "12px", "border": "1px solid rgba(255,255,255,0.18)", "fontSize": "12px"},
+                                    children=[html.Div("SUMBER DATA", style={"color": "#94a3b8", "fontSize": "10px", "fontWeight": "700"}), html.Strong("ISPU DLH DKI & GeoBoundaries", style={"color": "#f8fafc"})],
+                                ),
+                                html.Button(
+                                    "☀️ Mode Terang",
+                                    id="btn-theme-toggle",
+                                    n_clicks=0,
+                                    className="theme-toggle-btn",
                                 ),
                             ],
                         ),
@@ -118,7 +124,7 @@ app.layout = html.Div(
                         html.Div(
                             style={"flex": "2", "minWidth": "300px"},
                             children=[
-                                html.Label("FILTER WILAYAH ADMINISTRASI", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8", "display": "block", "marginBottom": "10px"}),
+                                html.Label("FILTER WILAYAH ADMINISTRASI", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "var(--text-secondary)", "display": "block", "marginBottom": "10px"}),
                                 dcc.Checklist(
                                     id="filter-wilayah",
                                     options=[{"label": w.replace("Kota ", ""), "value": w} for w in daftar_wilayah],
@@ -130,7 +136,7 @@ app.layout = html.Div(
                         html.Div(
                             style={"flex": "1", "minWidth": "220px"},
                             children=[
-                                html.Label("FILTER TAHUN OBSERVASI", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8", "display": "block", "marginBottom": "10px"}),
+                                html.Label("FILTER TAHUN OBSERVASI", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "var(--text-secondary)", "display": "block", "marginBottom": "10px"}),
                                 dcc.Checklist(
                                     id="filter-tahun",
                                     options=[{"label": str(t), "value": t} for t in daftar_tahun],
@@ -139,11 +145,10 @@ app.layout = html.Div(
                                 ),
                             ],
                         ),
-                        # PANEL TOMBOL UNDUH
                         html.Div(
                             style={"minWidth": "280px"},
                             children=[
-                                html.Label("EKSPOR DATA TERFILTER", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8", "display": "block", "marginBottom": "10px"}),
+                                html.Label("EKSPOR DATA TERFILTER", style={"fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "var(--text-secondary)", "display": "block", "marginBottom": "10px"}),
                                 html.Div(
                                     style={"display": "flex", "gap": "8px", "flexWrap": "wrap"},
                                     children=[
@@ -173,12 +178,12 @@ app.layout = html.Div(
                                 html.Div(
                                     style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"},
                                     children=[
-                                        html.Span("RERATA INDEKS PM2.5", style={"fontSize": "11px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8"}),
+                                        html.Span("RERATA INDEKS PM2.5", style={"fontSize": "11px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "var(--text-secondary)"}),
                                         html.Span(id="badge-pm25", style={"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700"}),
                                     ],
                                 ),
-                                html.H2(id="kpi-pm25", style={"margin": "14px 0", "fontSize": "42px", "fontWeight": "800", "color": "#ffffff", "letterSpacing": "-1px"}),
-                                html.Div("Partikulat Halus ≤ 2.5 µm (Skala ISPU)", style={"fontSize": "12px", "color": "#64748b"}),
+                                html.H2(id="kpi-pm25", style={"margin": "14px 0", "fontSize": "42px", "fontWeight": "800", "color": "var(--text-primary)", "letterSpacing": "-1px"}),
+                                html.Div("Partikulat Halus ≤ 2.5 µm (Skala ISPU)", style={"fontSize": "12px", "color": "var(--text-secondary)"}),
                             ],
                         ),
                         html.Div(
@@ -188,12 +193,12 @@ app.layout = html.Div(
                                 html.Div(
                                     style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"},
                                     children=[
-                                        html.Span("RERATA INDEKS PM10", style={"fontSize": "11px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8"}),
+                                        html.Span("RERATA INDEKS PM10", style={"fontSize": "11px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "var(--text-secondary)"}),
                                         html.Span(id="badge-pm10", style={"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700"}),
                                     ],
                                 ),
-                                html.H2(id="kpi-pm10", style={"margin": "14px 0", "fontSize": "42px", "fontWeight": "800", "color": "#ffffff", "letterSpacing": "-1px"}),
-                                html.Div("Partikulat Kasar ≤ 10 µm (Skala ISPU)", style={"fontSize": "12px", "color": "#64748b"}),
+                                html.H2(id="kpi-pm10", style={"margin": "14px 0", "fontSize": "42px", "fontWeight": "800", "color": "var(--text-primary)", "letterSpacing": "-1px"}),
+                                html.Div("Partikulat Kasar ≤ 10 µm (Skala ISPU)", style={"fontSize": "12px", "color": "var(--text-secondary)"}),
                             ],
                         ),
                         html.Div(
@@ -203,18 +208,18 @@ app.layout = html.Div(
                                 html.Div(
                                     style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"},
                                     children=[
-                                        html.Span("SENSOR SPKU AKTIF", style={"fontSize": "11px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "#94a3b8"}),
-                                        html.Span(id="kpi-obs", style={"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700", "backgroundColor": "rgba(56, 189, 248, 0.16)", "color": "#38bdf8"}),
+                                        html.Span("SENSOR SPKU AKTIF", style={"fontSize": "11px", "fontWeight": "700", "letterSpacing": "0.8px", "color": "var(--text-secondary)"}),
+                                        html.Span(id="kpi-obs", style={"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700", "backgroundColor": "rgba(56, 189, 248, 0.16)", "color": "var(--accent-main)"}),
                                     ],
                                 ),
-                                html.H2(id="kpi-sensor", style={"margin": "14px 0", "fontSize": "42px", "fontWeight": "800", "color": "#38bdf8", "letterSpacing": "-1px"}),
-                                html.Div("Stasiun Pemantau Kualitas Udara Terintegrasi", style={"fontSize": "12px", "color": "#64748b"}),
+                                html.H2(id="kpi-sensor", style={"margin": "14px 0", "fontSize": "42px", "fontWeight": "800", "color": "var(--accent-main)", "letterSpacing": "-1px"}),
+                                html.Div("Stasiun Pemantau Kualitas Udara Terintegrasi", style={"fontSize": "12px", "color": "var(--text-secondary)"}),
                             ],
                         ),
                     ],
                 ),
 
-                # BARIS PETA DARK MATTER
+                # BARIS PETA
                 html.Div(
                     style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(540px, 1fr))", "gap": "20px", "marginBottom": "20px"},
                     children=[
@@ -243,16 +248,16 @@ app.layout = html.Div(
                 html.Div(
                     className="glass-card",
                     children=[
-                        html.H3("Sintesis Insight & Evaluasi Bias Data", style={"margin": "0 0 14px 0", "fontSize": "16px", "fontWeight": "700", "color": "#f8fafc"}),
+                        html.H3("Sintesis Insight & Evaluasi Bias Data", style={"margin": "0 0 14px 0", "fontSize": "16px", "fontWeight": "700", "color": "var(--text-primary)"}),
                         html.Div(
                             style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(320px, 1fr))", "gap": "18px"},
                             children=[
                                 html.Div(
-                                    style={"backgroundColor": "rgba(56, 189, 248, 0.06)", "padding": "16px 20px", "borderRadius": "14px", "border": "1px solid rgba(56, 189, 248, 0.18)"},
+                                    className="insight-box-1",
                                     children=[
-                                        html.Div("Temuan Utama Analisis Spasial-Temporal", style={"fontWeight": "700", "fontSize": "13px", "color": "#38bdf8", "marginBottom": "8px"}),
+                                        html.Div("Temuan Utama Analisis Spasial-Temporal", className="insight-title-1"),
                                         html.Ul(
-                                            style={"margin": 0, "paddingLeft": "18px", "fontSize": "13px", "color": "#cbd5e1", "lineHeight": "1.65"},
+                                            style={"margin": 0, "paddingLeft": "18px", "fontSize": "13px", "color": "var(--text-body)", "lineHeight": "1.65"},
                                             children=[
                                                 html.Li("Konsentrasi PM2.5 tertinggi terkonsentrasi pada koridor industri dan lalu lintas padat di Jakarta Timur & Jakarta Utara."),
                                                 html.Li("Siklus musiman berulang setiap tahun: lonjakan indeks terjadi pada musim kemarau (Juni–Oktober) dan melandai saat musim hujan."),
@@ -262,11 +267,11 @@ app.layout = html.Div(
                                     ],
                                 ),
                                 html.Div(
-                                    style={"backgroundColor": "rgba(251, 191, 36, 0.06)", "padding": "16px 20px", "borderRadius": "14px", "border": "1px solid rgba(251, 191, 36, 0.2)"},
+                                    className="insight-box-2",
                                     children=[
-                                        html.Div("Potensi Bias & Keterbatasan Dataset", style={"fontWeight": "700", "fontSize": "13px", "color": "#fbbf24", "marginBottom": "8px"}),
+                                        html.Div("Potensi Bias & Keterbatasan Dataset", className="insight-title-2"),
                                         html.Ul(
-                                            style={"margin": 0, "paddingLeft": "18px", "fontSize": "13px", "color": "#cbd5e1", "lineHeight": "1.65"},
+                                            style={"margin": 0, "paddingLeft": "18px", "fontSize": "13px", "color": "var(--text-body)", "lineHeight": "1.65"},
                                             children=[
                                                 html.Li("Bias Kepadatan Titik: Tiap kota administrasi hanya diwakili 1 stasiun SPKU, sedangkan Kabupaten Kepulauan Seribu tidak memiliki sensor (NaN)."),
                                                 html.Li("Data Sintetis Berlabel: Variabel suhu (°C) dan kelembapan (%) disimulasikan untuk kelengkapan analisis multivariat dan bukan pengukuran aktual."),
@@ -283,7 +288,23 @@ app.layout = html.Div(
     ],
 )
 
-# 3. CALLBACK UPDATE GRAFIK & KPI
+# 3. CALLBACK TOGGLE TEMA (DARK / LIGHT)
+@app.callback(
+    [
+        Output("theme-store", "data"),
+        Output("root-container", "className"),
+        Output("btn-theme-toggle", "children"),
+    ],
+    Input("btn-theme-toggle", "n_clicks"),
+    State("theme-store", "data"),
+    prevent_initial_call=True,
+)
+def toggle_theme(n_clicks, current_theme):
+    if current_theme == "dark":
+        return "light", "app-wrapper theme-light", "🌙 Mode Gelap"
+    return "dark", "app-wrapper theme-dark", "☀️ Mode Terang"
+
+# 4. CALLBACK UPDATE GRAFIK & KPI (MENGIKUTI FILTER & TEMA)
 @app.callback(
     [
         Output("kpi-pm25", "children"),
@@ -300,9 +321,14 @@ app.layout = html.Div(
         Output("grafik-box", "figure"),
         Output("grafik-scatter", "figure"),
     ],
-    [Input("filter-wilayah", "value"), Input("filter-tahun", "value")],
+    [
+        Input("filter-wilayah", "value"),
+        Input("filter-tahun", "value"),
+        Input("theme-store", "data"),
+    ],
 )
-def update_dashboard(wilayah_terpilih, tahun_terpilih):
+def update_dashboard(wilayah_terpilih, tahun_terpilih, theme):
+    is_dark = (theme == "dark")
     dff = filter_data(wilayah_terpilih, tahun_terpilih)
 
     val_pm25 = dff["pm25"].mean()
@@ -313,11 +339,20 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     txt_pm25 = f"{val_pm25:.2f}" if not pd.isna(val_pm25) else "0.00"
     txt_pm10 = f"{val_pm10:.2f}" if not pd.isna(val_pm10) else "0.00"
 
-    label25, color25, bg25 = get_status_ispu(val_pm25)
-    label10, color10, bg10 = get_status_ispu(val_pm10)
+    label25, color25, bg25 = get_status_ispu(val_pm25, is_dark)
+    label10, color10, bg10 = get_status_ispu(val_pm10, is_dark)
 
     style_badge25 = {"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700", "color": color25, "backgroundColor": bg25}
     style_badge10 = {"padding": "4px 10px", "borderRadius": "999px", "fontSize": "10px", "fontWeight": "700", "color": color10, "backgroundColor": bg10}
+
+    # Pengaturan gaya grafik berdasarkan tema aktif
+    map_style = "carto-darkmatter" if is_dark else "carto-positron"
+    map_scale = "Plasma" if is_dark else "YlOrRd"
+    plotly_tmpl = "plotly_dark" if is_dark else "plotly_white"
+    palet_aktif = PALET_DARK if is_dark else PALET_LIGHT
+    title_color = "#f8fafc" if is_dark else "#0f172a"
+    font_color = "#94a3b8" if is_dark else "#475569"
+    grid_color = "rgba(148, 163, 184, 0.12)" if is_dark else "rgba(15, 23, 42, 0.08)"
 
     ringkas_sensor = (
         dff.groupby(["kode_stasiun", "lokasi", "shapeName", "latitude", "longitude"], as_index=False)
@@ -326,8 +361,8 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     fig1 = px.scatter_map(
         ringkas_sensor, lat="latitude", lon="longitude", size="rerata_pm25", color="rerata_pm25",
         hover_name="lokasi", hover_data={"shapeName": True, "rerata_pm10": ":.1f", "rerata_co": ":.1f"},
-        color_continuous_scale="Plasma", size_max=28, zoom=9.8, center=center_jkt,
-        map_style="carto-darkmatter", title="1. Sebaran Spasial & Rerata PM2.5 per SPKU"
+        color_continuous_scale=map_scale, size_max=28, zoom=9.8, center=center_jkt,
+        map_style=map_style, title="1. Sebaran Spasial & Rerata PM2.5 per SPKU"
     )
 
     agg_wil = dff.groupby(["shapeID", "shapeName"], as_index=False).agg(
@@ -337,21 +372,21 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     fig2 = px.choropleth_map(
         peta_dinamis, geojson=geojson_dki, locations="shapeID", featureidkey="properties.shapeID",
         color="rerata_pm25", hover_name="shapeName", hover_data={"rerata_pm10": ":.1f"},
-        color_continuous_scale="Plasma", opacity=0.75, zoom=9.6, center=center_jkt,
-        map_style="carto-darkmatter", title="2. Choropleth Rerata PM2.5 per Wilayah"
+        color_continuous_scale=map_scale, opacity=0.75, zoom=9.6, center=center_jkt,
+        map_style=map_style, title="2. Choropleth Rerata PM2.5 per Wilayah"
     )
 
     tren = dff.groupby(["bulan", "shapeName"], as_index=False)["pm25"].mean()
     fig3 = px.line(
         tren, x="bulan", y="pm25", color="shapeName", markers=True,
-        color_discrete_map=PALET_NEON, template="plotly_dark",
+        color_discrete_map=palet_aktif, template=plotly_tmpl,
         labels={"bulan": "Periode Bulan", "pm25": "Rerata ISPU PM2.5", "shapeName": "Wilayah"},
         title="3. Tren Bulanan Konsentrasi PM2.5 Antarwilayah (2021–2025)"
     )
 
     fig4 = px.box(
         dff, x="shapeName", y="pm25", color="shapeName",
-        color_discrete_map=PALET_NEON, template="plotly_dark",
+        color_discrete_map=palet_aktif, template=plotly_tmpl,
         labels={"shapeName": "Wilayah Administrasi", "pm25": "ISPU PM2.5"},
         title="4. Distribusi Harian & Outlier PM2.5 per Wilayah"
     )
@@ -360,7 +395,7 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     sampel = dff.dropna(subset=["pm25", "pm10"]).sample(n=min(1000, len(dff)), random_state=42) if not dff.empty else dff
     fig5 = px.scatter(
         sampel, x="pm10", y="pm25", color="shapeName", size="suhu_sintetis_c", opacity=0.75,
-        color_discrete_map=PALET_NEON, template="plotly_dark",
+        color_discrete_map=palet_aktif, template=plotly_tmpl,
         labels={"pm10": "ISPU PM10", "pm25": "ISPU PM2.5", "shapeName": "Wilayah"},
         title="5. Korelasi PM10 vs PM2.5 (Ukuran = Suhu Sintetis °C)"
     )
@@ -368,13 +403,13 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
     for f in [fig1, fig2, fig3, fig4, fig5]:
         f.update_layout(
             margin=dict(l=12, r=12, t=54, b=12),
-            title_font=dict(size=15, color="#f8fafc", family=FONT_FAMILY),
-            font=dict(family=FONT_FAMILY, size=12, color="#94a3b8"),
+            title_font=dict(size=15, color=title_color, family=FONT_FAMILY),
+            font=dict(family=FONT_FAMILY, size=12, color=font_color),
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
         )
-        f.update_xaxes(gridcolor="rgba(148, 163, 184, 0.12)", zerolinecolor="rgba(148, 163, 184, 0.15)")
-        f.update_yaxes(gridcolor="rgba(148, 163, 184, 0.12)", zerolinecolor="rgba(148, 163, 184, 0.15)")
+        f.update_xaxes(gridcolor=grid_color, zerolinecolor=grid_color)
+        f.update_yaxes(gridcolor=grid_color, zerolinecolor=grid_color)
 
     return (
         txt_pm25, label25, style_badge25,
@@ -383,7 +418,7 @@ def update_dashboard(wilayah_terpilih, tahun_terpilih):
         fig1, fig2, fig3, fig4, fig5
     )
 
-# 4. CALLBACK UNDUH CSV
+# 5. CALLBACK UNDUH CSV
 @app.callback(
     Output("download-csv", "data"),
     Input("btn-csv", "n_clicks"),
@@ -394,7 +429,7 @@ def export_csv(n_clicks, wilayah_terpilih, tahun_terpilih):
     dff = filter_data(wilayah_terpilih, tahun_terpilih)
     return dcc.send_data_frame(dff.to_csv, "ispu_jakarta_terfilter.csv", index=False)
 
-# 5. CALLBACK UNDUH GEOJSON
+# 6. CALLBACK UNDUH GEOJSON
 @app.callback(
     Output("download-geojson", "data"),
     Input("btn-geojson", "n_clicks"),
@@ -414,7 +449,7 @@ def export_geojson(n_clicks, wilayah_terpilih, tahun_terpilih):
     )
     return dict(content=gdf_export.to_json(), filename="hasil_analisis_spasial_dki.geojson")
 
-# 6. CALLBACK UNDUH RINGKASAN ANALISIS (TXT)
+# 7. CALLBACK UNDUH RINGKASAN ANALISIS (TXT)
 @app.callback(
     Output("download-ringkasan", "data"),
     Input("btn-ringkasan", "n_clicks"),
